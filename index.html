@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>M2 运费计算器</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial;
+      background: #f4f5f7;
+      color: #222;
+    }
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      padding: 14px 16px 10px;
+      background: #d40000;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .app-title {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .app-subtitle {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    .app-main {
+      flex: 1;
+      padding: 12px 12px 70px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    label {
+      font-size: 13px;
+      margin-bottom: 4px;
+      display: block;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      outline: none;
+      margin-bottom: 10px;
+    }
+    input:focus {
+      border-color: #d40000;
+    }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 12px;
+      border: none;
+      outline: none;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #d40000;
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #444;
+      color: #fff;
+    }
+    .status-text {
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .status-ok { color: #1a8f3b; }
+    .status-error { color: #d40000; }
+    .current-settings {
+      font-size: 13px;
+      line-height: 1.5;
+      background: #f7f7f9;
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 6px;
+    }
+    .result-main {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 8px 0;
+    }
+    .result-unit {
+      font-size: 14px;
+      color: #555;
+    }
+    .result-detail {
+      font-size: 13px;
+      color: #666;
+    }
+    .mode-switch {
+      display: flex;
+      background: #f0f0f2;
+      border-radius: 999px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+    .mode-btn {
+      flex: 1;
+      text-align: center;
+      padding: 8px 0;
+      font-size: 14px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .mode-active {
+      background: #fff;
+      color: #d40000;
+      font-weight: 600;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+    }
+    .app-tabbar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 480px;
+      width: 100%;
+      height: 52px;
+      background: #fff;
+      border-top: 1px solid #e2e2e2;
+      display: flex;
+    }
+    .tab-item {
+      flex: 1;
+      text-align: center;
+      font-size: 13px;
+      padding-top: 6px;
+      color: #888;
+      cursor: pointer;
+    }
+    .tab-item-active {
+      color: #d40000;
+      font-weight: 600;
+    }
+    .tab-item span {
+      display: block;
+      font-size: 11px;
+      margin-top: 2px;
+    }
+    .page { display: none; }
+    .page-active { display: block; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="app-header">
+    <div>
+      <div class="app-title">M2 运费计算器</div>
+      <div class="app-subtitle">新机 / 二手 两套运费，汇率统一</div>
+    </div>
+  </div>
+
+  <div class="app-main">
+    <!-- 计算页面 -->
+    <div id="page-calc" class="page page-active">
+      <div class="card">
+        <div class="card-title">每一单计算</div>
+
+        <div class="mode-switch">
+          <button id="btn-mode-new" class="mode-btn mode-active" onclick="setMode('new')">新机</button>
+          <button id="btn-mode-used" class="mode-btn" onclick="setMode('used')">二手</button>
+        </div>
+
+        <label id="labelA">新机货物价格 A（人民币）</label>
+        <input type="number" id="A" placeholder="输入这一单的货物价格，例如：1200">
+
+        <button class="btn btn-primary" onclick="calc()">计算</button>
+
+        <div style="margin-top:12px;">
+          <div class="result-unit">总成本（MMK）：</div>
+          <div class="result-main" id="result">0</div>
+          <div class="result-detail" id="detail">公式： (A + B) ÷ C + D</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">当前模式设置</div>
+        <div class="current-settings" id="currentSettings">
+          当前模式：新机<br>
+          B 中国运费：- RMB<br>
+          C 汇率：- MMK / RMB<br>
+          D 缅甸运费：- MMK
+        </div>
+        <div style="font-size:12px;color:#888;margin-top:6px;">
+          如需修改运费或汇率，请到下方「设置」页面调整。
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置页面 -->
+    <div id="page-settings" class="page">
+      <div class="card">
+        <div class="card-title">汇率设置（统一使用）</div>
+        <label>汇率 C（1 RMB = ? MMK）</label>
+        <input type="number" id="C" placeholder="例如：500">
+      </div>
+
+      <div class="card">
+        <div class="card-title">新机运费设置</div>
+        <label>新机 中国运费 B₁（人民币）</label>
+        <input type="number" id="B_new" placeholder="例如：20">
+        <label>新机 缅甸运费 D₁（MMK）</label>
+        <input type="number" id="D_new" placeholder="例如：3000">
+      </div>
+
+      <div class="card">
+        <div class="card-title">二手运费设置</div>
+        <label>二手 中国运费 B₂（人民币）</label>
+        <input type="number" id="B_used" placeholder="例如：15">
+        <label>二手 缅甸运费 D₂（MMK）</label>
+        <input type="number" id="D_used" placeholder="例如：2500">
+      </div>
+
+      <div class="card">
+        <button class="btn btn-secondary" onclick="saveSettings()">保存全部设置</button>
+        <div id="status" class="status-text"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-tabbar">
+    <div id="tab-calc" class="tab-item tab-item-active" onclick="switchPage('calc')">
+      计算
+      <span>Calculator</span>
+    </div>
+    <div id="tab-settings" class="tab-item" onclick="switchPage('settings')">
+      设置
+      <span>Settings</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentMode = 'new';
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('btn-mode-new').classList.toggle('mode-active', mode === 'new');
+    document.getElementById('btn-mode-used').classList.toggle('mode-active', mode === 'used');
+    document.getElementById('labelA').innerText = mode === 'new'
+      ? '新机货物价格 A（人民币）'
+      : '二手货物价格 A（人民币）';
+    updateCurrentSettings();
+  }
+
+  function switchPage(page) {
+    document.getElementById('page-calc').classList.toggle('page-active', page === 'calc');
+    document.getElementById('page-settings').classList.toggle('page-active', page === 'settings');
+    document.getElementById('tab-calc').classList.toggle('tab-item-active', page === 'calc');
+    document.getElementById('tab-settings').classList.toggle('tab-item-active', page === 'settings');
+  }
+
+  function updateCurrentSettings() {
+    let C = localStorage.getItem('M2_C');
+    let B_new = localStorage.getItem('M2_B_new');
+    let D_new = localStorage.getItem('M2_D_new');
+    let B_used = localStorage.getItem('M2_B_used');
+    let D_used = localStorage.getItem('M2_D_used');
+
+    let modeText = currentMode === 'new' ? '新机' : '二手';
+
+    let B_text = '- RMB';
+    let D_text = '- MMK';
+
+    if (currentMode === 'new') {
+      if (B_new) B_text = B_new + ' RMB';
+      if (D_new) D_text = D_new + ' MMK';
+    } else {
+      if (B_used) B_text = B_used + ' RMB';
+      if (D_used) D_text = D_used + ' MMK';
+    }
+
+    const text =
+      '当前模式：' + modeText + '<br>' +
+      'B 中国运费：' + B_text + '<br>' +
+      'C 汇率：' + (C ? C + ' MMK / RMB' : '- MMK / RMB') + '<br>' +
+      'D 缅甸运费：' + D_text;
+
+    document.getElementById('currentSettings').innerHTML = text;
+  }
+
+  window.onload = function() {
+    let C = localStorage.getItem('M2_C');
+    let B_new = localStorage.getItem('M2_B_new');
+    let D_new = localStorage.getItem('M2_D_new');
+    let B_used = localStorage.getItem('M2_B_used');
+    let D_used = localStorage.getItem('M2_D_used');
+
+    if (C) document.getElementById('C').value = C;
+    if (B_new) document.getElementById('B_new').value = B_new;
+    if (D_new) document.getElementById('D_new').value = D_new;
+    if (B_used) document.getElementById('B_used').value = B_used;
+    if (D_used) document.getElementById('D_used').value = D_used;
+
+    updateCurrentSettings();
+  };
+
+  function saveSettings() {
+    const C = document.getElementById('C').value;
+    const B_new = document.getElementById('B_new').value;
+    const D_new = document.getElementById('D_new').value;
+    const B_used = document.getElementById('B_used').value;
+    const D_used = document.getElementById('D_used').value;
+    const statusEl = document.getElementById('status');
+
+    if (!C || !B_new || !D_new || !B_used || !D_used) {
+      statusEl.className = 'status-text status-error';
+      statusEl.innerText = '请把 C 和新机/二手的 B、D 都填完整再保存。';
+      return;
+    }
+
+    localStorage.setItem('M2_C', C);
+    localStorage.setItem('M2_B_new', B_new);
+    localStorage.setItem('M2_D_new', D_new);
+    localStorage.setItem('M2_B_used', B_used);
+    localStorage.setItem('M2_D_used', D_used);
+
+    statusEl.className = 'status-text status-ok';
+    statusEl.innerText = '已保存，下次打开自动带出。';
+
+    updateCurrentSettings();
+  }
+
+  function calc() {
+    let A = parseFloat(document.getElementById('A').value) || 0;
+
+    let C = parseFloat(localStorage.getItem('M2_C') || 0);
+    let B_new = parseFloat(localStorage.getItem('M2_B_new') || 0);
+    let D_new = parseFloat(localStorage.getItem('M2_D_new') || 0);
+    let B_used = parseFloat(localStorage.getItem('M2_B_used') || 0);
+    let D_used = parseFloat(localStorage.getItem('M2_D_used') || 0);
+
+    if (!C || (!B_new && !B_used) || (!D_new && !D_used)) {
+      alert('请先在“设置”中保存完整的 C、B、D。');
+      switchPage('settings');
+      return;
+    }
+
+    let B, D;
+    if (currentMode === 'new') {
+      B = B_new;
+      D = D_new;
+    } else {
+      B = B_used;
+      D = D_used;
+    }
+
+    let total = (A + B) / C + D;
+
+    document.getElementById('result').innerText = total.toFixed(0);
+    document.getElementById('detail').innerText =
+      '模式：' + (currentMode === 'new' ? '新机' : '二手') +
+      ' ｜ 公式：(' + A + ' + ' + B + ') ÷ ' + C + ' + ' + D;
+  }
+</script>
+</body>
+</html>
