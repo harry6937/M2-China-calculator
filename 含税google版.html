@@ -74,7 +74,6 @@ input,select{
 </div>
 
 <div class="card result-card" id="resultCard1">
-<div>总成本（MMK）</div>
 <div class="result-big" id="result"></div>
 <div id="detail"></div>
 </div>
@@ -92,7 +91,7 @@ input,select{
 <label>品牌</label>
 <select id="brand"></select>
 
-<label>搜索型号</label>
+<label>搜索型号（支持全品牌）</label>
 <input id="search">
 
 <label>型号</label>
@@ -113,36 +112,37 @@ input,select{
 </div>
 </div>
 
-<!-- 设置 -->
+<!-- TAB3 -->
 <div id="page3" class="page">
 
 <div class="card">
-<div><b>汇率设置（统一使用）</b></div>
+<b>汇率设置（统一使用）</b>
 <label>汇率 C（1 RMB = ? MMK）</label>
 <input id="C">
+<div style="font-size:12px;color:#888;margin-top:6px;">所有计算统一使用该汇率</div>
 </div>
 
 <div class="card">
-<div><b>新机运费设置</b></div>
-<label>新机 中国运费 B₁（人民币）</label>
+<b>新机运费设置</b>
+<label>中国运费 B₁（人民币）</label>
 <input id="B_new">
-<label>新机 缅甸运费 D₁（MMK）</label>
+<label>缅甸运费 D₁（MMK）</label>
 <input id="D_new">
+<div style="font-size:12px;color:#888;margin-top:6px;">公式：(A + B₁) ÷ C + D₁</div>
 </div>
 
 <div class="card">
-<div><b>二手运费设置</b></div>
-<label>二手 中国运费 B₂（人民币）</label>
+<b>二手运费设置</b>
+<label>中国运费 B₂（人民币）</label>
 <input id="B_used">
-<label>二手 缅甸运费 D₂（MMK）</label>
+<label>缅甸运费 D₂（MMK）</label>
 <input id="D_used">
+<div style="font-size:12px;color:#888;margin-top:6px;">公式：(A + B₂) ÷ C + D₂</div>
 </div>
 
 <div class="card">
 <button class="btn btn-save" onclick="save()">保存全部设置</button>
-<div style="font-size:12px;color:#888;margin-top:6px;">
-如需修改运费或汇率，请在此页面调整。
-</div>
+<div style="font-size:12px;color:#888;margin-top:6px;">如需修改运费或汇率，请在此页面调整。</div>
 </div>
 
 </div>
@@ -162,16 +162,15 @@ const API_URL="https://script.google.com/macros/s/AKfycbzo19JIGkaTWvpjscGZSvZAuQ
 
 let TAX_DATA={},currentMode='new',lastCalcType=null;
 
-// ===== 自动加载设置 =====
+// ===== 设置 =====
 function loadSettings(){
-  C.value=localStorage.getItem('C')||'';
-  B_new.value=localStorage.getItem('B_new')||'';
-  D_new.value=localStorage.getItem('D_new')||'';
-  B_used.value=localStorage.getItem('B_used')||'';
-  D_used.value=localStorage.getItem('D_used')||'';
+  document.getElementById('C').value=localStorage.getItem('C')||'';
+  document.getElementById('B_new').value=localStorage.getItem('B_new')||'';
+  document.getElementById('D_new').value=localStorage.getItem('D_new')||'';
+  document.getElementById('B_used').value=localStorage.getItem('B_used')||'';
+  document.getElementById('D_used').value=localStorage.getItem('D_used')||'';
 }
 
-// ===== 保存 =====
 function save(){
   localStorage.setItem('C',C.value);
   localStorage.setItem('B_new',B_new.value);
@@ -181,7 +180,7 @@ function save(){
   alert('已保存');
 }
 
-// ===== 模式切换（带自动计算）=====
+// ===== 模式 =====
 function setMode(m,btn){
   currentMode=m;
   btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('activeMode'));
@@ -191,71 +190,111 @@ function setMode(m,btn){
   if(lastCalcType==="tax") calcTax();
 }
 
-// ===== 普通计算 =====
+// ===== Tab1 =====
 function calc(){
   lastCalcType="normal";
 
   let A=parseFloat(document.getElementById('A').value)||0;
   let C=parseFloat(localStorage.getItem('C')||0);
+
   let B=Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used')||0);
   let D=Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used')||0);
 
   let total=(A+B)/C+D;
 
-  result.innerText=Math.round(total);
-  detail.innerText='模式：'+(currentMode==='new'?'新机':'二手')+
+  document.getElementById('result').innerText=Math.round(total);
+  document.getElementById('detail').innerText=
+  '模式：'+(currentMode==='new'?'新机':'二手')+
   ' ｜ 公式：('+A+' + '+B+') ÷ '+C+' + '+D;
 
-  resultCard1.style.display='block';
+  document.getElementById('resultCard1').style.display='block';
 }
 
-// ===== 含税 =====
+// ===== Tab2（已修复）=====
 function calcTax(){
   lastCalcType="tax";
 
-  let A=parseFloat(A2.value)||0;
+  let A=parseFloat(document.getElementById('A2').value)||0;
   let C=parseFloat(localStorage.getItem('C')||0);
+
   let B=Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used')||0);
   let D=Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used')||0);
-  let tax=(TAX_DATA[brand.value]&&TAX_DATA[brand.value][model.value])||0;
+
+  let modelSelect=document.getElementById('model');
+  let selected=modelSelect.options[modelSelect.selectedIndex];
+
+  if(!selected){
+    alert('请选择型号');
+    return;
+  }
+
+  let brand=selected.dataset.brand;
+  let modelName=selected.value;
+
+  let tax=(TAX_DATA[brand]&&TAX_DATA[brand][modelName])||0;
 
   let total=(A+B)/C+D+tax;
 
-  result2.innerText=Math.round(total);
-  detail2.innerText='模式：'+(currentMode==='new'?'新机':'二手')+
+  document.getElementById('result2').innerText=Math.round(total);
+  document.getElementById('detail2').innerText=
+  '模式：'+(currentMode==='new'?'新机':'二手')+
   ' ｜ 税：'+tax+
   ' ｜ 公式：('+A+' + '+B+') ÷ '+C+' + '+D+' + '+tax;
 
-  resultCard2.style.display='block';
+  document.getElementById('resultCard2').style.display='block';
 }
 
-// ===== Google表格 =====
+// ===== Google =====
 async function loadTaxData(){
   let res=await fetch(API_URL);
   TAX_DATA=await res.json();
 
-  let brandSelect=document.getElementById('brand');
-  brandSelect.innerHTML='';
+  let brand=document.getElementById('brand');
+  brand.innerHTML='';
 
   for(let b in TAX_DATA){
     let o=document.createElement('option');
     o.value=b;o.text=b;
-    brandSelect.appendChild(o);
+    brand.appendChild(o);
   }
 
-  updateModel();
+  updateModelByBrand();
 }
 
-function updateModel(){
+function updateModelByBrand(){
   let list=TAX_DATA[brand.value]||{};
-  let keyword=search.value.toLowerCase();
   model.innerHTML='';
 
   for(let m in list){
-    if(m.toLowerCase().includes(keyword)){
-      let o=document.createElement('option');
-      o.value=m;o.text=m;
-      model.appendChild(o);
+    let o=document.createElement('option');
+    o.value=m;
+    o.text=m;
+    o.dataset.brand=brand.value;
+    model.appendChild(o);
+  }
+
+  updateTax();
+}
+
+function updateModel(){
+  let keyword=search.value.toLowerCase();
+
+  if(!keyword){
+    updateModelByBrand();
+    return;
+  }
+
+  model.innerHTML='';
+
+  for(let b in TAX_DATA){
+    for(let m in TAX_DATA[b]){
+      if(m.toLowerCase().includes(keyword)){
+        let o=document.createElement('option');
+        o.value=m;
+        o.text=b+' - '+m;
+        o.dataset.brand=b;
+        model.appendChild(o);
+      }
     }
   }
 
@@ -263,7 +302,10 @@ function updateModel(){
 }
 
 function updateTax(){
-  let tax=(TAX_DATA[brand.value]&&TAX_DATA[brand.value][model.value])||0;
+  let selected=model.options[model.selectedIndex];
+  if(!selected) return;
+
+  let tax=(TAX_DATA[selected.dataset.brand][selected.value])||0;
   document.getElementById('tax').innerText='税：'+tax;
 }
 
@@ -276,15 +318,15 @@ function show(n){
   document.querySelectorAll('.tab')[n-1].classList.add('activeTab');
 }
 
-search.oninput=updateModel;
-brand.onchange=updateModel;
-model.onchange=updateTax;
-
 // ===== 启动 =====
 window.onload=function(){
   loadSettings();
   loadTaxData();
 };
+
+brand.onchange=updateModelByBrand;
+search.oninput=updateModel;
+model.onchange=updateTax;
 
 </script>
 
