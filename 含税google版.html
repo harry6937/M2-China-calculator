@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>M2 运费计算器</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,Arial;background:#f4f5f7;}
+.app{max-width:480px;margin:auto;}
+
+.header{background:#d40000;color:#fff;padding:14px;}
+.title{font-size:18px;font-weight:600;}
+.sub{font-size:12px;}
+
+.card{background:#fff;margin:12px;padding:16px;border-radius:16px;}
+
+label{font-size:13px;margin-top:6px;display:block;}
+
+input,select{
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid #ddd;
+  margin-top:6px;
+  font-size:16px;
+}
+
+.btn{
+  width:100%;
+  padding:12px;
+  border:none;
+  border-radius:12px;
+  background:#d40000;
+  color:#fff;
+  margin-top:10px;
+}
+
+.btn-save{background:#444;}
+
+.mode{
+  display:flex;
+  background:#eee;
+  border-radius:999px;
+  overflow:hidden;
+  margin-bottom:10px;
+}
+.mode button{
+  flex:1;
+  padding:8px;
+  border:none;
+  background:none;
+}
+.activeMode{
+  background:#fff;
+  color:#d40000;
+  font-weight:bold;
+}
+
+.result-card{display:none;}
+.result-big{font-size:28px;font-weight:700;margin:8px 0;}
+.result-label{font-size:14px;color:#555;}
+.result-detail{font-size:13px;color:#666;}
+
+.tabbar{
+  position:fixed;
+  bottom:0;
+  width:100%;
+  max-width:480px;
+  background:#fff;
+  border-top:1px solid #ddd;
+  display:flex;
+}
+.tab{flex:1;text-align:center;padding:6px;color:#888;}
+.activeTab{color:#d40000;font-weight:600;}
+
+.page{display:none;}
+.page.active{display:block;}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<div class="header">
+<div class="title">M2 运费计算器</div>
+<div class="sub">新机 / 二手 两套运费，汇率统一</div>
+</div>
+
+<!-- ===== 计算 ===== -->
+<div id="page1" class="page active">
+<div class="card">
+<div class="mode">
+<button class="activeMode" onclick="setMode('new',this)">新机</button>
+<button onclick="setMode('used',this)">二手</button>
+</div>
+
+<label>货物价格 A（人民币）</label>
+<input id="A">
+
+<button class="btn" onclick="calc()">计算</button>
+</div>
+
+<div class="card result-card" id="resultCard1">
+<div class="result-label">总成本（MMK）：</div>
+<div class="result-big" id="result">0</div>
+<div class="result-detail" id="detail"></div>
+</div>
+</div>
+
+<!-- ===== 含税 ===== -->
+<div id="page2" class="page">
+<div class="card">
+
+<div class="mode">
+<button class="activeMode" onclick="setMode('new',this)">新机</button>
+<button onclick="setMode('used',this)">二手</button>
+</div>
+
+<label>品牌</label>
+<select id="brand"></select>
+
+<label>搜索型号</label>
+<input id="search">
+
+<label>型号</label>
+<select id="model"></select>
+
+<div style="font-size:13px;color:#666;margin-top:6px;" id="tax">税：加载中...</div>
+
+<label>货物价格 A（人民币）</label>
+<input id="A2">
+
+<button class="btn" onclick="calcTax()">计算</button>
+
+</div>
+
+<div class="card result-card" id="resultCard2">
+<div class="result-label">总成本（MMK）：</div>
+<div class="result-big" id="result2">0</div>
+<div class="result-detail" id="detail2"></div>
+</div>
+</div>
+
+<!-- ===== 设置 ===== -->
+<div id="page3" class="page">
+
+<div class="card">
+<div style="font-weight:600;">汇率设置（统一使用）</div>
+<label>汇率 C（1 RMB = ? MMK）</label>
+<input id="C">
+</div>
+
+<div class="card">
+<div style="font-weight:600;">新机运费设置</div>
+<label>新机 中国运费 B₁（人民币）</label>
+<input id="B_new">
+<label>新机 缅甸运费 D₁（MMK）</label>
+<input id="D_new">
+</div>
+
+<div class="card">
+<div style="font-weight:600;">二手运费设置</div>
+<label>二手 中国运费 B₂（人民币）</label>
+<input id="B_used">
+<label>二手 缅甸运费 D₂（MMK）</label>
+<input id="D_used">
+</div>
+
+<div class="card">
+<button class="btn btn-save" onclick="save()">保存全部设置</button>
+
+<div style="font-size:12px;color:#888;margin-top:6px;">
+如需修改运费或汇率，请在此页面调整。
+</div>
+</div>
+
+</div>
+
+<!-- tab -->
+<div class="tabbar">
+<div class="tab activeTab" onclick="show(1)">计算</div>
+<div class="tab" onclick="show(2)">含税</div>
+<div class="tab" onclick="show(3)">设置</div>
+</div>
+
+</div>
+
+<script>
+
+const API_URL="https://script.google.com/macros/s/AKfycbzo19JIGkaTWvpjscGZSvZAuQ-BZmgJfQHMdMzkNwIknEyrLz-q_wuXgL9jopHp2039gQ/exec";
+
+let TAX_DATA={};
+let currentMode='new';
+let lastCalcType=null;
+
+// ===== 加载税 =====
+async function loadTaxData(){
+  let res=await fetch(API_URL);
+  TAX_DATA=await res.json();
+  initBrand();
+}
+
+// ===== 品牌 =====
+function initBrand(){
+  let brand=document.getElementById('brand');
+  brand.innerHTML='';
+  for(let b in TAX_DATA){
+    let o=document.createElement('option');
+    o.value=b;o.text=b;
+    brand.appendChild(o);
+  }
+  updateModel();
+}
+
+// ===== 型号 =====
+function updateModel(){
+  let brand=document.getElementById('brand').value;
+  let list=TAX_DATA[brand]||{};
+  renderModel(list);
+}
+
+function renderModel(list){
+  let keyword=document.getElementById('search').value.toLowerCase();
+  let model=document.getElementById('model');
+  model.innerHTML='';
+
+  for(let m in list){
+    if(m.toLowerCase().includes(keyword)){
+      let o=document.createElement('option');
+      o.value=m;o.text=m;
+      model.appendChild(o);
+    }
+  }
+  updateTax();
+}
+
+// ===== 税 =====
+function updateTax(){
+  let brand=document.getElementById('brand').value;
+  let model=document.getElementById('model').value;
+  let tax=(TAX_DATA[brand] && TAX_DATA[brand][model]) || 0;
+  document.getElementById('tax').innerText='税：'+tax;
+}
+
+// ===== 模式 =====
+function setMode(m,btn){
+  currentMode=m;
+  let p=btn.parentNode;
+  p.querySelectorAll('button').forEach(b=>b.classList.remove('activeMode'));
+  btn.classList.add('activeMode');
+
+  if(lastCalcType==="normal") calc();
+  if(lastCalcType==="tax") calcTax();
+}
+
+// ===== 保存 =====
+function save(){
+  localStorage.setItem('C',document.getElementById('C').value);
+  localStorage.setItem('B_new',document.getElementById('B_new').value);
+  localStorage.setItem('D_new',document.getElementById('D_new').value);
+  localStorage.setItem('B_used',document.getElementById('B_used').value);
+  localStorage.setItem('D_used',document.getElementById('D_used').value);
+  alert('已保存');
+}
+
+// ===== 普通计算（已修复）=====
+function calc(){
+  lastCalcType="normal";
+
+  let A = parseFloat(document.getElementById('A').value) || 0;
+  let C = parseFloat(localStorage.getItem('C') || 0);
+
+  if(!C){alert('请设置汇率');return;}
+
+  let B = Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used') || 0);
+  let D = Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used') || 0);
+
+  let total=(A+B)/C+D;
+
+  document.getElementById('result').innerText=Math.round(total);
+  document.getElementById('detail').innerText=
+    '模式：'+(currentMode==='new'?'新机':'二手')+
+    ' ｜ 公式：('+A+' + '+B+') ÷ '+C+' + '+D;
+
+  document.getElementById('resultCard1').style.display='block';
+}
+
+// ===== 含税 =====
+function calcTax(){
+  lastCalcType="tax";
+
+  let A=parseFloat(document.getElementById('A2').value)||0;
+  let C=parseFloat(localStorage.getItem('C')||0);
+
+  let B=Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used')||0);
+  let D=Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used')||0);
+
+  let brand=document.getElementById('brand').value;
+  let model=document.getElementById('model').value;
+  let tax=(TAX_DATA[brand] && TAX_DATA[brand][model])||0;
+
+  let total=(A+B)/C+D+tax;
+
+  document.getElementById('result2').innerText=Math.round(total);
+  document.getElementById('detail2').innerText=
+    '模式：'+(currentMode==='new'?'新机':'二手')+
+    ' ｜ 税：'+tax+
+    ' ｜ 公式：('+A+' + '+B+') ÷ '+C+' + '+D+' + '+tax;
+
+  document.getElementById('resultCard2').style.display='block';
+}
+
+// ===== tab =====
+function show(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page'+n).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('activeTab'));
+  document.querySelectorAll('.tab')[n-1].classList.add('activeTab');
+}
+
+// ===== 监听 =====
+document.getElementById('brand').onchange=updateModel;
+document.getElementById('model').onchange=updateTax;
+document.getElementById('search').oninput=updateModel;
+
+// ===== 启动 =====
+loadTaxData();
+
+</script>
+
+</body>
+</html>
