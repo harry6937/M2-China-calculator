@@ -7,7 +7,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:-apple-system,Arial;background:#f4f5f7;}
-.app{max-width:480px;margin:auto;}
+.app{max-width:480px;margin:auto;padding-bottom:100px;}
 
 .header{background:#d40000;color:#fff;padding:14px;}
 .title{font-size:18px;font-weight:600;}
@@ -47,7 +47,7 @@ input,select{
 }
 .mode button{
   flex:1;
-  padding:8px;
+  padding:10px;
   border:none;
   background:none;
 }
@@ -70,8 +70,22 @@ input,select{
   background:#fff;
   border-top:1px solid #ddd;
   display:flex;
+  height:75px;
+  padding-bottom:env(safe-area-inset-bottom);
 }
-.tab{flex:1;text-align:center;padding:6px;color:#888;}
+
+.tab{
+  flex:1;
+  text-align:center;
+  font-size:12px;
+  color:#888;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+}
+
+.tab-icon{font-size:20px;}
 .activeTab{color:#d40000;font-weight:600;}
 
 .page{display:none;}
@@ -87,7 +101,7 @@ input,select{
 <div class="sub">新机 / 二手 两套运费，汇率统一</div>
 </div>
 
-<!-- ===== 计算 ===== -->
+<!-- ===== Tab1 ===== -->
 <div id="page1" class="page active">
 <div class="card">
 <div class="mode">
@@ -108,7 +122,7 @@ input,select{
 </div>
 </div>
 
-<!-- ===== 含税 ===== -->
+<!-- ===== Tab2 ===== -->
 <div id="page2" class="page">
 <div class="card">
 
@@ -126,13 +140,12 @@ input,select{
 <label>型号</label>
 <select id="model"></select>
 
-<div style="font-size:13px;color:#666;margin-top:6px;" id="tax">税：加载中...</div>
+<div id="tax" style="margin-top:6px;">税：加载中...</div>
 
 <label>货物价格 A（人民币）</label>
 <input id="A2">
 
 <button class="btn" onclick="calcTax()">计算</button>
-
 </div>
 
 <div class="card result-card" id="resultCard2">
@@ -142,7 +155,7 @@ input,select{
 </div>
 </div>
 
-<!-- ===== 设置 ===== -->
+<!-- ===== 设置（完整说明版） ===== -->
 <div id="page3" class="page">
 
 <div class="card">
@@ -177,11 +190,22 @@ input,select{
 
 </div>
 
-<!-- tab -->
+<!-- ===== TabBar ===== -->
 <div class="tabbar">
-<div class="tab activeTab" onclick="show(1)">计算</div>
-<div class="tab" onclick="show(2)">含税</div>
-<div class="tab" onclick="show(3)">设置</div>
+<div class="tab activeTab" onclick="show(1)">
+  <div class="tab-icon">🧮</div>
+  <div>计算</div>
+</div>
+
+<div class="tab" onclick="show(2)">
+  <div class="tab-icon">📦</div>
+  <div>含税</div>
+</div>
+
+<div class="tab" onclick="show(3)">
+  <div class="tab-icon">⚙️</div>
+  <div>设置</div>
+</div>
 </div>
 
 </div>
@@ -190,21 +214,15 @@ input,select{
 
 const API_URL="https://script.google.com/macros/s/AKfycbzo19JIGkaTWvpjscGZSvZAuQ-BZmgJfQHMdMzkNwIknEyrLz-q_wuXgL9jopHp2039gQ/exec";
 
-let TAX_DATA={};
-let currentMode='new';
-let lastCalcType=null;
+let TAX_DATA={},currentMode='new',lastCalcType=null;
 
-// ===== 加载税 =====
 async function loadTaxData(){
   let res=await fetch(API_URL);
   TAX_DATA=await res.json();
   initBrand();
 }
 
-// ===== 品牌 =====
 function initBrand(){
-  let brand=document.getElementById('brand');
-  brand.innerHTML='';
   for(let b in TAX_DATA){
     let o=document.createElement('option');
     o.value=b;o.text=b;
@@ -213,18 +231,10 @@ function initBrand(){
   updateModel();
 }
 
-// ===== 型号 =====
 function updateModel(){
-  let brand=document.getElementById('brand').value;
-  let list=TAX_DATA[brand]||{};
-  renderModel(list);
-}
-
-function renderModel(list){
-  let keyword=document.getElementById('search').value.toLowerCase();
-  let model=document.getElementById('model');
+  let list=TAX_DATA[brand.value]||{};
+  let keyword=search.value.toLowerCase();
   model.innerHTML='';
-
   for(let m in list){
     if(m.toLowerCase().includes(keyword)){
       let o=document.createElement('option');
@@ -235,58 +245,38 @@ function renderModel(list){
   updateTax();
 }
 
-// ===== 税 =====
 function updateTax(){
-  let brand=document.getElementById('brand').value;
-  let model=document.getElementById('model').value;
-  let tax=(TAX_DATA[brand] && TAX_DATA[brand][model]) || 0;
+  let tax=(TAX_DATA[brand.value]&&TAX_DATA[brand.value][model.value])||0;
   document.getElementById('tax').innerText='税：'+tax;
 }
 
-// ===== 模式 =====
 function setMode(m,btn){
   currentMode=m;
-  let p=btn.parentNode;
-  p.querySelectorAll('button').forEach(b=>b.classList.remove('activeMode'));
+  btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('activeMode'));
   btn.classList.add('activeMode');
-
   if(lastCalcType==="normal") calc();
   if(lastCalcType==="tax") calcTax();
 }
 
-// ===== 保存 =====
-function save(){
-  localStorage.setItem('C',document.getElementById('C').value);
-  localStorage.setItem('B_new',document.getElementById('B_new').value);
-  localStorage.setItem('D_new',document.getElementById('D_new').value);
-  localStorage.setItem('B_used',document.getElementById('B_used').value);
-  localStorage.setItem('D_used',document.getElementById('D_used').value);
-  alert('已保存');
-}
-
-// ===== 普通计算（已修复）=====
 function calc(){
   lastCalcType="normal";
 
-  let A = parseFloat(document.getElementById('A').value) || 0;
-  let C = parseFloat(localStorage.getItem('C') || 0);
+  let A=parseFloat(document.getElementById('A').value)||0;
+  let C=parseFloat(localStorage.getItem('C')||0);
 
-  if(!C){alert('请设置汇率');return;}
-
-  let B = Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used') || 0);
-  let D = Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used') || 0);
+  let B=Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used')||0);
+  let D=Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used')||0);
 
   let total=(A+B)/C+D;
 
-  document.getElementById('result').innerText=Math.round(total);
-  document.getElementById('detail').innerText=
+  result.innerText=Math.round(total);
+  detail.innerText=
     '模式：'+(currentMode==='new'?'新机':'二手')+
     ' ｜ 公式：('+A+' + '+B+') ÷ '+C+' + '+D;
 
-  document.getElementById('resultCard1').style.display='block';
+  resultCard1.style.display='block';
 }
 
-// ===== 含税 =====
 function calcTax(){
   lastCalcType="tax";
 
@@ -296,22 +286,19 @@ function calcTax(){
   let B=Number(localStorage.getItem(currentMode==='new'?'B_new':'B_used')||0);
   let D=Number(localStorage.getItem(currentMode==='new'?'D_new':'D_used')||0);
 
-  let brand=document.getElementById('brand').value;
-  let model=document.getElementById('model').value;
-  let tax=(TAX_DATA[brand] && TAX_DATA[brand][model])||0;
+  let tax=(TAX_DATA[brand.value]&&TAX_DATA[brand.value][model.value])||0;
 
   let total=(A+B)/C+D+tax;
 
-  document.getElementById('result2').innerText=Math.round(total);
-  document.getElementById('detail2').innerText=
+  result2.innerText=Math.round(total);
+  detail2.innerText=
     '模式：'+(currentMode==='new'?'新机':'二手')+
     ' ｜ 税：'+tax+
     ' ｜ 公式：('+A+' + '+B+') ÷ '+C+' + '+D+' + '+tax;
 
-  document.getElementById('resultCard2').style.display='block';
+  resultCard2.style.display='block';
 }
 
-// ===== tab =====
 function show(n){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById('page'+n).classList.add('active');
@@ -319,15 +306,21 @@ function show(n){
   document.querySelectorAll('.tab')[n-1].classList.add('activeTab');
 }
 
-// ===== 监听 =====
-document.getElementById('brand').onchange=updateModel;
-document.getElementById('model').onchange=updateTax;
-document.getElementById('search').oninput=updateModel;
+search.oninput=updateModel;
+brand.onchange=updateModel;
+model.onchange=updateTax;
 
-// ===== 启动 =====
+function save(){
+  localStorage.setItem('C',C.value);
+  localStorage.setItem('B_new',B_new.value);
+  localStorage.setItem('D_new',D_new.value);
+  localStorage.setItem('B_used',B_used.value);
+  localStorage.setItem('D_used',D_used.value);
+  alert('已保存');
+}
+
 loadTaxData();
 
 </script>
-
 </body>
 </html>
